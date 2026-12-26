@@ -1,0 +1,18 @@
+# Review page: contains card texts taken from the game, so it is never uploaded.
+page/
+
+# Results of the latest local run.
+data/last_results.json
+data/last_act1_results.json
+
+# Python and logs.
+__pycache__/
+*.pyc
+.venv/
+*.log
+
+# Game files, model weights and secrets.
+*.dll
+*.pck
+*.pt
+.env

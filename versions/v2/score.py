@@ -1,0 +1,66 @@
+"""MY SCORING RULES. This is the file to change.
+
+The agent tries many ways to play the current turn in a copy of the fight, lets the enemy act,
+and then asks this file: how good is the result? It plays the way with the highest score.
+"""
+
+# ---------- CHANGE THESE ----------
+PER_HP_I_LOSE = -2       # should be negative: losing HP is bad
+PER_DAMAGE = 0.3         # for every HP the enemies lose
+PER_POISON = 3           # for every poison on the enemies after their turn
+PER_POTION_USED = -20    # should be negative: -20 is worth 10 HP, as I pay -2 per HP
+PER_EARLY_POTION = 10    # for the potions below instead: positive, so they are used as soon as possible
+EARLY_POTIONS = [        # they help again every turn, so the earlier the better
+    "STRENGTH_POTION", "DEXTERITY_POTION", "FYSH_OIL", "MAZALETHS_GIFT", "POWER_POTION",
+    "HEART_OF_IRON", "LIQUID_BRONZE", "POWDERED_DEMISE", "TOUCH_OF_INSANITY",
+]
+PER_POWER_CARD = 7       # for playing a power card: 7 is worth 3.5 HP, as I pay -2 per HP
+POWER_CARD_POINTS = {    # power cards that get other points, for example "SERPENT_FORM": 4,
+}
+MINION_DAMAGE_TIMES = 2  # damage to minions counts this many times (1 = same as the boss)
+WEAKEST_MINION_TIMES = 3 # the same, but for the minion with the least HP left: finish it first
+PER_MINION_KILLED = 6    # extra points for every minion that dies
+
+# Waterfall Giant only: it explodes one turn after its HP reaches 0
+WEAK_BEFORE_BLAST = 24   # the giant is Weak when my last turn before the explosion starts
+GIANT_PER_HP_I_LOSE = -3 # used instead of PER_HP_I_LOSE in this fight
+GIANT_PER_DAMAGE = 0.6   # used instead of PER_DAMAGE in this fight
+GIANT_PER_POWER_CARD = 10.5  # also worth 3.5 HP
+GIANT_PER_POTION_USED = -30  # also worth 10 HP, as I pay -3 per HP in this fight
+# ----------------------------------
+
+WIN = 1000               # the fight is won
+LOSE = -1000             # I am dead
+
+from engine.fight import POWER_CARDS, damage_to_weakest_minion, potions_used  # noqa: E402
+
+
+def score(before, after):
+    """before: the fight now. after: the same fight when my next turn starts."""
+    if after["lost"]:
+        return LOSE
+    points = WIN if after["won"] else 0
+    giant = before["boss"] == "WATERFALL_GIANT"
+    per_hp = GIANT_PER_HP_I_LOSE if giant else PER_HP_I_LOSE
+    per_potion = GIANT_PER_POTION_USED if giant else PER_POTION_USED
+    per_damage = GIANT_PER_DAMAGE if giant else PER_DAMAGE
+    points += per_hp * (before["my_hp"] - after["my_hp"])
+    points += per_damage * (before["boss_hp"] - after["boss_hp"])
+    weakest = damage_to_weakest_minion(before, after)
+    others = before["minion_hp"] - after["minion_hp"] - weakest
+    points += PER_DAMAGE * WEAKEST_MINION_TIMES * weakest
+    points += PER_DAMAGE * MINION_DAMAGE_TIMES * others
+    points += PER_MINION_KILLED * max(0, len(before["minions"]) - len(after["minions"]))
+    if after["blast"] and after["enemy_weak"]:
+        points += WEAK_BEFORE_BLAST
+    points += PER_POISON * after["poison"]
+    for card in after["cards_played"]:
+        if card in POWER_CARDS:
+            points += POWER_CARD_POINTS.get(card, GIANT_PER_POWER_CARD if giant else PER_POWER_CARD)
+    for name in potions_used(before, after):
+        points += PER_EARLY_POTION if name in EARLY_POTIONS else per_potion
+    return points
+
+# More things you can use later, in both before and after:
+#   enemy_hp (boss and minions together), my_block, my_strength, my_dexterity, enemy_weak, enemy_vulnerable, enemy_strength, turn, cards_in_deck,
+#   cards_played (only in after), boss (its name), blast (damage of the explosion if it comes next, else 0)
