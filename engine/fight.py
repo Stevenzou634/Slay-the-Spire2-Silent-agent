@@ -96,6 +96,7 @@ def summary(seen):
         "boss": next((e["id"] for e in enemies if not power(e, "MINION_POWER")), ""),
         "blast": 0 if won else sum(i[1] for e in enemies if e.get("move") == "EXPLODE_MOVE" for i in e["intents"]),
         "poison": 0 if won else sum(power(e, "POISON_POWER") for e in enemies),
+        "asleep": sum(power(e, "ASLEEP_POWER") for e in enemies),     # turns until Lagavulin wakes up
         "enemy_weak": sum(power(e, "WEAK_POWER") for e in enemies),
         "enemy_vulnerable": sum(power(e, "VULNERABLE_POWER") for e in enemies),
         "enemy_strength": sum(power(e, "STRENGTH_POWER") for e in enemies),

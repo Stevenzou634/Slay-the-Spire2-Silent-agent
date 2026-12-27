@@ -18,8 +18,11 @@ Work in progress. The current goal is to beat Act 1.
 | Act 1 boss fights, exam set, version 3 | 155/182 (85%) |
 | Act 1 boss fights, exam set, random play | 19/182 (10%) |
 | All of Act 1 alone, practice runs, version 4 | 32/100 (32%) |
+| All of Act 1 alone, practice runs, version 5 | 130/300 (43%) |
 
 The exam set has 91 fights, each played with 2 different card draws. The decks in these fights come from runs played by AlphaDefect. The rules were tuned on separate practice fights. The runs of all of Act 1 are practice runs, not an exam.
+
+Version 6 adds rules for single bosses. On the 106 practice runs with Lagavulin Matriarch, letting her sleep raised the wins from 35 to 44. Version 6 has not been run over all bosses yet.
 
 Details of each version are in `versions/*/RESULTS.md`.
 

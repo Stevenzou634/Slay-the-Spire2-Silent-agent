@@ -48,11 +48,23 @@ def fight(engine, problem, seed, rng):
     return first, last
 
 
-def best_way(rooms, place):
-    """Most room points on the way from this room to the boss."""
+def best_way(rooms, place, elites=0, can_avoid=True):
+    """Most room points on the way from this room to the boss.
+
+    elites: how many elites I am ready for now. can_avoid: another room can be taken if I am no longer ready then."""
     room, following = rooms[place]
-    after = [best_way(rooms, (place[0] + 1, col)) for col in following if (place[0] + 1, col) in rooms]
-    return picks.ROOM_POINTS.get(room, 0) + max(after, default=0)
+    wanted = room == "Elite" and elites > 0 and can_avoid
+    after = [(row, col) for row, col in ((place[0] + 1, col) for col in following) if (row, col) in rooms]
+    other = any(rooms[p][0] != "Elite" for p in after)
+    points = picks.ELITE_READY_POINTS if wanted else picks.ROOM_POINTS.get(room, 0)
+    return points + max((best_way(rooms, p, elites - wanted, other) for p in after), default=0)
+
+
+def ready_for_elites(run, fought):
+    """How many elites to walk to on purpose, with the HP and the deck I have now."""
+    early = sum(card["id"] in picks.EARLY for card in run["deck"])
+    ready = run["hp"] >= picks.ELITE_MIN_HP * run["max_hp"] and early >= picks.ELITE_MIN_EARLY
+    return max(0, picks.ELITES_WANTED - fought) if ready else 0
 
 
 class Run:
@@ -71,29 +83,30 @@ class Run:
         kind, *what = option
         run = seen["run"]
         deck, health = [c["id"] for c in run["deck"]], run["hp"] / run["max_hp"]
+        relics = [relic.split(".")[-1] for relic in run["relics"]]
         if kind in ("potion", "discard_potion"):
             return -10**6                                    # potions are only for fights
         if kind == "reward":
             return 2000 if what[0] != "CARDS" else 1000      # open every reward, cards last
         if kind == "card_reward":
-            return picks.card_points(what[0], deck)
+            return picks.card_points(what[0], deck, relics, self.boss)
         if kind == "card_alt":
             return picks.SKIP_CARD
         if kind == "map":
-            return best_way(rooms, tuple(what[:2])) if tuple(what[:2]) in rooms else 0
+            return best_way(rooms, tuple(what[:2]), self.elites) if tuple(what[:2]) in rooms else 0
         if kind == "rest":
             rest = picks.REST_BELOW is not None and health < picks.REST_BELOW
             return 0 if picks.REST_BELOW is None else 2 if what[0] == ("HEAL" if rest else "SMITH") else 1 if what[0] == "HEAL" else 0
         if kind == "event":
             return self.event_points(what[0], health)
         if kind == "buy":
-            if what[0] == "CARD" and picks.card_points(what[1], deck) < picks.BUY_FROM:
+            if what[0] == "CARD" and picks.card_points(what[1], deck, relics, self.boss) < picks.BUY_FROM:
                 return -1
             return 2 if what[0] == picks.SHOP_FIRST else 1
         if kind == "relic":
             return 1
         if kind == "select":
-            return self.select_points(what[0], deck, last)
+            return self.select_points(what[0], deck, last, relics)
         if kind == "confirm":
             return 500
         return 0 if kind != "cancel" else -100
@@ -112,29 +125,35 @@ class Run:
         leave = any(word in choice for word in ("EXIT", "GIVE_UP", "LEAVE", "OVERCOME"))
         return 1 if (choice == wanted if page == "INITIAL" else leave) else 0
 
-    @staticmethod
-    def select_points(card, deck, last):
+    def select_points(self, card, deck, last, relics):
         """Which card to upgrade, to give away or to take."""
         why = " ".join(str(x) for x in last)
         if any(word in why for word in GIVE_AWAY):
             order = picks.REMOVE_FIRST
-            return 100 if card in CURSES else 50 - order.index(card) if card in order else -picks.card_points(card, deck)
+            return 100 if card in CURSES else 50 - order.index(card) if card in order else -picks.card_points(card, deck, relics, self.boss)
         if any(word in why for word in GET_CARD):
-            return picks.card_points(card, deck)
+            return picks.card_points(card, deck, relics, self.boss)
         groups = [card] + [group for group, cards in GROUPS.items() if card in cards]
         places = [picks.UPGRADE_FIRST.index(g) for g in groups if g in picks.UPGRADE_FIRST]
         return 100 - min(places, default=len(picks.UPGRADE_FIRST))
 
-    def play(self, seed):
+    def play(self, seed, bosses=()):
+        """bosses: play only if the boss is one of these. Returns None for the others."""
         rng = random.Random(seed)
         combat = self.ask({"op": "reset", "mode": "run", "character": "SILENT", "ascension": 10, "seed": seed,
                            "snapshots": True, "loop_cut": True, "stall_turns": 20})
-        info = {"seed": seed, "won": False, "reached_boss": False, "died_to": "", "floor": 0, "fights": [], "taken": [], "offered": [], "rooms": [], "choices": [], "note": ""}
+        info = {"seed": seed, "won": False, "reached_boss": False, "died_to": "", "floor": 0, "fights": [], "taken": [], "offered": [], "rooms": [], "elites": [], "choices": [], "note": ""}
+        plan = self.see("runinfo")
+        self.boss = info["boss"] = plan["acts"][plan["act"]]["boss"]        # the map shows it to the player too
+        if bosses and self.boss not in bosses:
+            return None
         before, last_option = None, []
         for _ in range(3000):
             if combat:
                 problem = {"encounter": combat["encounter"], "snapshot": json.dumps(before["snapshot"]) if not isinstance(before["snapshot"], str) else before["snapshot"]}
                 boss = combat["room"] == "Boss"
+                if boss:                                     # kept, so that this fight can be tried again alone
+                    info["boss_fight"] = {"from_seed": seed, "hp": json.loads(problem["snapshot"])["current_hp"], "alpha_won_in_run": False, **problem}
                 seen = self.see("state")
                 while seen["decision"] != "Combat":          # a relic asks something first
                     self.ask({"op": "step", "action": 0})
@@ -157,6 +176,7 @@ class Run:
             info["floor"], info["deck"], info["relics"] = seen["run"]["floor"], [c["id"] + "+" * c["up"] for c in seen["run"]["deck"]], seen["run"]["relics"]
             before = self.see("player")
             rooms = {(row, col): (room, following) for row, col, room, following in self.see("runinfo")["map"]} if seen["decision"] == "Map" else {}
+            self.elites = ready_for_elites(seen["run"], info["rooms"].count("Elite"))
             points = [self.points(option, seen, rooms, last_option) for option in seen["choices"]]
             action = rng.choice([i for i, p in enumerate(points) if p == max(points)])
             option = seen["choices"][action]
@@ -169,6 +189,8 @@ class Run:
                 info["taken"].append(option[1])
             if option[0] == "map" and tuple(option[1:3]) in rooms:
                 info["rooms"].append(rooms[tuple(option[1:3])][0])
+                if info["rooms"][-1] == "Elite":
+                    info["elites"].append([seen["run"]["floor"], round(seen["run"]["hp"] / seen["run"]["max_hp"], 2), bool(self.elites)])
             combat = self.ask({"op": "step", "action": action})
         info["note"] = "too many moves"
         return info

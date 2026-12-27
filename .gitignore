@@ -16,3 +16,4 @@ __pycache__/
 *.pck
 *.pt
 .env
+data/last_act1_runs.jsonl

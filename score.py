@@ -22,11 +22,19 @@ MINION_DAMAGE_TIMES = 2  # damage to minions counts this many times (1 = same as
 WEAKEST_MINION_TIMES = 3 # the same, but for the minion with the least HP left: finish it first
 PER_MINION_KILLED = 6    # extra points for every minion that dies
 
+# The Kin only: kill one follower, then the other, then the priest. Damage counts this many times while a follower lives:
+KIN_OTHER_FOLLOWER_TIMES = 2 # the follower that is not the first target. 1 (stricter order) won 95 instead of 102 of 132
+KIN_PRIEST_TIMES = 1         # the priest. 0.3 was part of the same test
+
 # Waterfall Giant only: it explodes one turn after its HP reaches 0
 WEAK_BEFORE_BLAST = 24   # the giant is Weak when my last turn before the explosion starts
 GIANT_PER_HP_I_LOSE = -3 # used instead of PER_HP_I_LOSE in this fight
 GIANT_PER_DAMAGE = 0.6   # used instead of PER_DAMAGE in this fight
 GIANT_PER_POTION_USED = -30  # also worth 10 HP, as I pay -3 per HP in this fight
+
+# Lagavulin Matriarch only: she sleeps for 3 turns, and losing any HP wakes her (poison too)
+PER_SLEEP_TURN_LOST = -30    # woken too early: for every turn she would have slept longer. Her last turn asleep is free
+POWER_CARD_HP_ASLEEP = 3.5   # used instead of POWER_CARD_HP while she sleeps
 # ----------------------------------
 
 WIN = 1000               # the fight is won
@@ -44,19 +52,24 @@ def score(before, after):
     per_hp = GIANT_PER_HP_I_LOSE if giant else PER_HP_I_LOSE
     per_potion = GIANT_PER_POTION_USED if giant else PER_POTION_USED
     per_damage = GIANT_PER_DAMAGE if giant else PER_DAMAGE
+    kin = before["boss"] == "KIN_PRIEST" and before["minions"]
+    if kin:
+        per_damage *= KIN_PRIEST_TIMES
     points += per_hp * (before["my_hp"] - after["my_hp"])
     points += per_damage * (before["boss_hp"] - after["boss_hp"])
     weakest = damage_to_weakest_minion(before, after)
     others = before["minion_hp"] - after["minion_hp"] - weakest
     points += PER_DAMAGE * WEAKEST_MINION_TIMES * weakest
-    points += PER_DAMAGE * MINION_DAMAGE_TIMES * others
+    points += PER_DAMAGE * (KIN_OTHER_FOLLOWER_TIMES if kin else MINION_DAMAGE_TIMES) * others
     points += PER_MINION_KILLED * max(0, len(before["minions"]) - len(after["minions"]))
     if after["blast"] and after["enemy_weak"]:
         points += WEAK_BEFORE_BLAST
     points += PER_POISON * after["poison"]
+    if before["asleep"] > 1 and not after["asleep"]:
+        points += PER_SLEEP_TURN_LOST * (before["asleep"] - 1)
     for card in after["cards_played"]:
         if card in POWER_CARDS:
-            hp = POWER_CARD_OTHER_HP.get(card, POWER_CARD_HP) - POWER_CARD_HP_LESS * (before["turn"] - 1)
+            hp = POWER_CARD_OTHER_HP.get(card, POWER_CARD_HP_ASLEEP if before["asleep"] else POWER_CARD_HP) - POWER_CARD_HP_LESS * (before["turn"] - 1)
             points += -per_hp * max(0, hp)
     for name in potions_used(before, after):
         points += PER_EARLY_POTION if name in EARLY_POTIONS else per_potion
