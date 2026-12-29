@@ -20,6 +20,7 @@ A small program that plays the card game Slay the Spire 2 on its own. It uses no
 | Act 1 boss fights, exam set, version 3 | 155/182 (85%) |
 | Act 1 boss fights, exam set, random play | 19/182 (10%) |
 | All of Act 1 alone, practice runs, version 4 | 32/100 (32%) |
+| All of Act 1 alone, practice runs, between versions 4 and 5 (corrected card list) | 110/300 (37%) |
 | All of Act 1 alone, practice runs, version 5 | 130/300 (43%) |
 | All of Act 1 alone, practice runs, version 6 | 136/300 (45%) |
 | All of Act 1 alone, practice runs, version 7 | 155/300 (52%) |
