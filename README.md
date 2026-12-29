@@ -1,8 +1,10 @@
 # Slay the Spire 2 Silent agent
 
-A small agent that plays the Silent in Slay the Spire 2 at Ascension 10. It uses no machine learning: it tries many ways to play a turn with the real rules and picks the best one with hand-written scoring rules.
+A small program that plays the card game Slay the Spire 2 on its own. It uses no machine learning: it tries many ways to play a turn in a simulator with the real rules and picks the best one with hand-written scoring rules.
 
-Work in progress. The current goal is to beat Act 1.
+**The game in short:** Slay the Spire 2 is a single-player strategy game. The player starts with a small deck of weak cards, fights monsters in turns, and picks new cards along the way. The game has three parts, called acts, and each act ends with a boss, a much stronger enemy. Losing one fight ends the whole run. Much is hidden or random, such as the order of the cards and the rewards, so the program has to decide without knowing what comes next.
+
+**The task here:** the program plays one character, the Silent, at a high difficulty level (Ascension 10). The current goal is to win Act 1, which means reaching its boss and beating it. This is work in progress.
 
 ## How it works
 
@@ -24,7 +26,11 @@ Work in progress. The current goal is to beat Act 1.
 | All of Act 1 alone, new exam runs, version 6 | 39/100 (39%) |
 | All of Act 1 alone, new exam runs, version 7 | 46/100 (46%) |
 
-The exam set has 91 fights, each played with 2 different card draws. The decks in these fights come from runs played by AlphaDefect. The rules were tuned on separate practice fights. The practice runs of all of Act 1 were used to choose the rules, the 100 exam runs were not.
+**Boss fights.** The exam set has 91 fights, each played with 2 different card draws. The decks in these fights come from runs played by AlphaDefect, a much stronger program trained with reinforcement learning. The rules were tuned on separate practice fights.
+
+**Compared with AlphaDefect.** AlphaDefect won 87 of the same 91 boss fights (96%) in its own runs, with other card draws. Version 3 of this agent won 85%, so there is still a clear gap.
+
+**All of Act 1.** The practice runs were used to choose the rules. The 100 exam runs were played only after the rules of version 7 were written, but their result was also considered when choosing version 7 over version 6. On these 100 runs version 7 won 46 and version 6 won 39. This difference alone is too small to be sure that version 7 is better (p = 0.19). On the 300 practice runs the difference is clearer (155 against 136 wins, p = 0.03).
 
 Version 6 adds rules for single bosses. On the 106 practice runs with Lagavulin Matriarch, letting her sleep raised the wins from 35 to 44.
 
@@ -54,8 +60,11 @@ python run_fights.py --fights 30
 python run_act1.py --runs 12
 ```
 
+## How this project was made
+
+Laien (Steven) Zou set the goals, designed the playing style, contributed many of the rules and several of the main scoring weights, and decided which versions to keep. [Claude Code](https://claude.com/claude-code), an AI coding tool, wrote the code, ran the experiments, and suggested other rules and the remaining weights, under that direction.
+
 ## Credits
 
 - The simulator is [AlphaDefect](https://github.com/hmty-CHEN/AlphaDefect-Public) by Qiyue Chen (MIT license, see `NOTICE.md`). Its code and model are not included here.
-- Built with [Claude Code](https://claude.com/claude-code). I decide the playing style and the scoring rules; Claude Code wrote most of the code and ran the tests.
 - Slay the Spire 2 is a game by Mega Crit. This project is not affiliated with or endorsed by Mega Crit, and contains no game files.
