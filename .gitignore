@@ -17,3 +17,7 @@ __pycache__/
 *.pt
 .env
 data/last_act1_runs.jsonl
+
+# Own fights played by hand on the practice page.
+play/records/*
+!play/records/.gitkeep

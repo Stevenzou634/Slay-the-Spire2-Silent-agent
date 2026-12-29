@@ -22,6 +22,15 @@ MINION_DAMAGE_TIMES = 2  # damage to minions counts this many times (1 = same as
 WEAKEST_MINION_TIMES = 3 # the same, but for the minion with the least HP left: finish it first
 PER_MINION_KILLED = 6    # extra points for every minion that dies
 
+# Fights against several normal monsters (no boss with minions): finish one after the other
+WEAKEST_MONSTER_TIMES = 3    # damage to the monster with the least HP left counts this many times (1 = no difference)
+PER_MONSTER_KILLED = 6       # extra points for every monster that dies
+
+# The two Cultists only: first the one that hits hard from the start (11 damage, about 40 HP), then the other (3 damage,
+# about 53 HP). Both get stronger every turn, so be quick: damage counts more than usual
+CULTIST_PER_DAMAGE = 0.6     # used instead of PER_DAMAGE in this fight
+CULTIST_FIRST_TIMES = 3      # damage to the first one counts this many times (used instead of WEAKEST_MONSTER_TIMES)
+
 # The Kin only: kill one follower, then the other, then the priest. Damage counts this many times while a follower lives:
 KIN_OTHER_FOLLOWER_TIMES = 2 # the follower that is not the first target. 1 (stricter order) won 95 instead of 102 of 132
 KIN_PRIEST_TIMES = 1         # the priest. 0.3 was part of the same test
@@ -40,7 +49,7 @@ POWER_CARD_HP_ASLEEP = 3.5   # used instead of POWER_CARD_HP while she sleeps
 WIN = 1000               # the fight is won
 LOSE = -1000             # I am dead
 
-from engine.fight import POWER_CARDS, damage_to_weakest_minion, potions_used  # noqa: E402
+from engine.fight import POWER_CARDS, damage_to_weakest, potions_used  # noqa: E402
 
 
 def score(before, after):
@@ -52,16 +61,28 @@ def score(before, after):
     per_hp = GIANT_PER_HP_I_LOSE if giant else PER_HP_I_LOSE
     per_potion = GIANT_PER_POTION_USED if giant else PER_POTION_USED
     per_damage = GIANT_PER_DAMAGE if giant else PER_DAMAGE
+    cultists = before["boss"] in ("CALCIFIED_CULTIST", "DAMP_CULTIST")
+    if cultists:
+        per_damage = CULTIST_PER_DAMAGE
     kin = before["boss"] == "KIN_PRIEST" and before["minions"]
     if kin:
         per_damage *= KIN_PRIEST_TIMES
     points += per_hp * (before["my_hp"] - after["my_hp"])
     points += per_damage * (before["boss_hp"] - after["boss_hp"])
-    weakest = damage_to_weakest_minion(before, after)
+    weakest = damage_to_weakest(before, after)
     others = before["minion_hp"] - after["minion_hp"] - weakest
     points += PER_DAMAGE * WEAKEST_MINION_TIMES * weakest
     points += PER_DAMAGE * (KIN_OTHER_FOLLOWER_TIMES if kin else MINION_DAMAGE_TIMES) * others
     points += PER_MINION_KILLED * max(0, len(before["minions"]) - len(after["minions"]))
+    if cultists:
+        first = min(before["others"])                # the one with the lower max HP
+        left = [enemy for enemy in after["others"] if enemy[0] == first[0]]
+        if first[0] < 50:
+            points += per_damage * (CULTIST_FIRST_TIMES - 1) * (first[1] - (left[0][1] if left else 0))
+    elif len(before["others"]) > 1:
+        points += PER_DAMAGE * (WEAKEST_MONSTER_TIMES - 1) * damage_to_weakest(before, after, "others")
+    if len(before["others"]) > 1:
+        points += PER_MONSTER_KILLED * max(0, len(before["others"]) - len(after["others"]))
     if after["blast"] and after["enemy_weak"]:
         points += WEAK_BEFORE_BLAST
     points += PER_POISON * after["poison"]

@@ -19,10 +19,16 @@ Work in progress. The current goal is to beat Act 1.
 | Act 1 boss fights, exam set, random play | 19/182 (10%) |
 | All of Act 1 alone, practice runs, version 4 | 32/100 (32%) |
 | All of Act 1 alone, practice runs, version 5 | 130/300 (43%) |
+| All of Act 1 alone, practice runs, version 6 | 136/300 (45%) |
+| All of Act 1 alone, practice runs, version 7 | 155/300 (52%) |
+| All of Act 1 alone, new exam runs, version 6 | 39/100 (39%) |
+| All of Act 1 alone, new exam runs, version 7 | 46/100 (46%) |
 
-The exam set has 91 fights, each played with 2 different card draws. The decks in these fights come from runs played by AlphaDefect. The rules were tuned on separate practice fights. The runs of all of Act 1 are practice runs, not an exam.
+The exam set has 91 fights, each played with 2 different card draws. The decks in these fights come from runs played by AlphaDefect. The rules were tuned on separate practice fights. The practice runs of all of Act 1 were used to choose the rules, the 100 exam runs were not.
 
-Version 6 adds rules for single bosses. On the 106 practice runs with Lagavulin Matriarch, letting her sleep raised the wins from 35 to 44. Version 6 has not been run over all bosses yet.
+Version 6 adds rules for single bosses. On the 106 practice runs with Lagavulin Matriarch, letting her sleep raised the wins from 35 to 44.
+
+Version 7 is the current version. It finishes normal monsters one after the other instead of spreading damage, and has its own rule for the two Cultists.
 
 Details of each version are in `versions/*/RESULTS.md`.
 
@@ -36,6 +42,8 @@ Details of each version are in `versions/*/RESULTS.md`.
 | `engine/` | Connection to the simulator and the scripts that collected the fights |
 | `data/` | The practice and exam fights |
 | `versions/` | A copy of each saved version with its results |
+| `play/`, `play.bat` | A local page to play the agent's boss fights by hand and compare every turn with it |
+| `ingame/`, `play_in_game.bat` | Service that gives suggestions inside the game, for every screen outside of fights. It needs a separate game mod, which is not included here |
 
 ## How to run
 

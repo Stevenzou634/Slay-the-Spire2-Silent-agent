@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>自己打，和第七版比</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f8f5,#111814);--card:light-dark(#fff,#1a241e);--ink:light-dark(#16211a,#e6efe8);--soft:light-dark(#55665b,#9db0a3);--line:light-dark(#d3ddd5,#2d3b32);--green:light-dark(#19693d,#6fd098);--red:light-dark(#b3261e,#ff8d82)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Microsoft YaHei","PingFang SC","Noto Sans SC",sans-serif}
+main{max-width:1240px;margin:auto;padding:20px 16px 60px}h1{font-size:28px;margin:0 0 6px}h2{font-size:18px;margin:0 0 8px}p{margin:6px 0}.soft{color:var(--soft);font-size:15px}
+button,select,textarea{font:inherit;color:inherit}button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:44px}
+button:hover:enabled{border-color:var(--green)}button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--green);outline-offset:1px}button:disabled{opacity:.45;cursor:default}
+.main{background:var(--green);border-color:var(--green);color:var(--bg);font-weight:700}.picked{outline:3px solid var(--green)}
+.top{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.game{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px}@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}}
+.foes,.hand,.row{display:flex;flex-wrap:wrap;gap:10px}.foe{flex:1 1 200px;max-width:380px;text-align:left;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:8px}
+button.foe{border:2px solid var(--red)}.foe b,.foe span,.foe strong{display:block}.foe strong{color:var(--red)}.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--red)}.me .bar i{background:var(--green)}
+.me{margin:18px 0;padding:12px 0;border-block:1px solid var(--line)}.me .big{font-size:20px;font-weight:700}
+.hand button{width:124px;min-height:92px;text-align:left;padding:10px;vertical-align:top}.hand button b{display:block}.hand button small{color:var(--soft)}
+aside{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;align-self:start}ol{margin:4px 0;padding-left:1.4em}
+.turn{border-top:1px solid var(--line);padding:14px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}.two h3{font-size:15px;margin:0;color:var(--soft)}textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.end{font-size:20px;font-weight:700}table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}select{padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);min-height:44px}
+details{margin:8px 0}summary{cursor:pointer}[hidden]{display:none!important}
+</style></head><body><main>
+<div id="list"><h1>自己打一场，和第七版比</h1>
+<p>这些都是第七版自己走到的 boss 战。牌组、血量、敌人和开局手牌都一样，换你来打。</p>
+<div class="row" style="margin:14px 0"><select id="boss" aria-label="选 boss"></select><select id="which" aria-label="选输赢"><option value="lost">它输掉的</option><option value="all">全部</option></select></div>
+<table><thead><tr><th>Boss</th><th>开始的血</th><th>第七版</th><th>你</th><th>牌组</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div id="game" hidden><div class="top"><h1 id="title"></h1><div class="row"><button id="again">重打这场</button><button id="back">换一场</button></div></div>
+<div class="game"><div><div class="foes" id="foes"></div><div class="me" id="me"></div><p id="hint" role="status"></p><div class="hand" id="hand"></div><div class="row" id="other" style="margin-top:14px"></div><div id="piles"></div></div>
+<aside><h2>第七版会这样打</h2><div id="advice"></div><p><label><input type="checkbox" id="show"> 直接显示它的打法</label></p><p class="soft">关掉的话，你先出牌，回合结束后在下面对比。</p></aside></div>
+<h2 style="margin-top:28px">每回合对比</h2><p class="soft">觉得它哪里打错了，就写在那个回合下面，会自动保存。</p><div id="turns"></div></div>
+</main><script>
+const $=i=>document.getElementById(i),el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e}
+let S={},fights=[],picked=null,busy=false,chosen=null
+const get=u=>fetch(u).then(r=>r.json()),post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json())
+const result=a=>a.won?`赢了，剩 ${a.hp_after} 血`:`第 ${a.turns} 回合输了${a.enemy_hp_left?`，敌人剩 ${a.enemy_hp_left} 血`:""}`
+$('show').checked=localStorage.show!=='0';$('show').onchange=()=>{localStorage.show=$('show').checked?'1':'0';draw()}
+function list(){const b=$('boss').value,w=$('which').value;$('rows').replaceChildren(...fights.filter(f=>(!b||f.boss===b)&&(w==='all'||!f.agent.won)).map(f=>{
+ const n={};f.deck.forEach(c=>n[c]=(n[c]||0)+1);const d=el('details',{},el('summary',{textContent:f.deck.length+' 张'}),Object.entries(n).map(([c,k])=>k>1?`${c} ×${k}`:c).join('、'))
+ return el('tr',{},el('td',{textContent:f.boss}),el('td',{textContent:f.hp}),el('td',{textContent:result(f.agent)}),el('td',{textContent:f.played||'还没打'}),el('td',{},d),el('td',{},el('button',{textContent:'打这场',onclick:()=>start(f.i)})))}))}
+async function home(){fights=await get('/fights');const old=$('boss').value,names=[...new Set(fights.map(f=>f.boss))];$('boss').replaceChildren(el('option',{value:'',textContent:'所有 boss'}),...names.map(n=>el('option',{value:n,textContent:n})));$('boss').value=old;list();$('list').hidden=false;$('game').hidden=true}
+$('boss').onchange=$('which').onchange=list
+async function start(i){chosen=i;picked=null;S=await post('/start',{fight:i});$('turns').replaceChildren();$('list').hidden=true;$('game').hidden=false;scrollTo(0,0);draw()}
+async function play(i){if(busy)return;busy=true;picked=null;try{S=await post('/play',{option:i,count:S.count})}finally{busy=false}draw()}
+$('back').onclick=home;$('again').onclick=()=>start(chosen)
+const same=(a,b)=>a&&a.kind===b.kind&&a.at===b.at
+function use(kind,at){const c=S.choices.filter(c=>c.kind===kind&&c.at===at);if(c.length===1)return play(c[0].i);picked=same(picked,{kind,at})?null:{kind,at};draw()}
+function draw(){if(!S.playing)return
+ $('title').textContent=S.boss+(S.finished?'':`，第 ${S.turn} 回合`)
+ $('foes').replaceChildren(...S.enemies.map(f=>{const c=picked&&S.choices.find(c=>same(c,picked)&&c.target===f.index),bar=el('i');bar.style.width=f.share*100+'%'
+  return el(c?'button':'div',{className:'foe',onclick:c?()=>play(c.i):null},el('b',{textContent:f.name}),el('span',{textContent:`${f.hp}${typeof f.hp==='number'?' 血':''}${f.block?`，格挡 ${f.block}`:''}`}),el('div',{className:'bar'},bar),el('strong',{textContent:f.wants||'没有动作'}),el('span',{className:'soft',textContent:f.powers.join('，')}))}))
+ const end=S.finished,select=!end&&S.choices.some(c=>['select','confirm'].includes(c.kind))
+ $('me').replaceChildren(...(end?[el('p',{className:'end',textContent:S.won?'你赢了！':'你输了。'}),el('p',{textContent:'第七版打这场：'+result(S.agent)})]:[(()=>{const b=el('i');b.style.width=S.hp/S.max_hp*100+'%';return el('div',{},el('div',{className:'big',textContent:`你：${S.hp}/${S.max_hp} 血，格挡 ${S.block}，能量 ${S.energy}`}),el('div',{className:'bar'},b))})(),el('p',{textContent:S.powers.join('，')}),el('p',{className:'soft',textContent:'遗物：'+S.relics.join('、')})]))
+ $('hint').textContent=end?'':select?'选一张牌：':picked?'点一个敌人。再点一次这张牌就取消。':''
+ $('hand').replaceChildren(...(end?[]:select?S.choices.map(c=>el('button',{textContent:c.words,onclick:()=>play(c.i)})):S.hand.map((c,at)=>{const ok=S.choices.some(x=>x.kind==='play'&&x.at===at)
+  return el('button',{disabled:!ok,className:same(picked,{kind:'play',at})?'picked':'',onclick:()=>use('play',at)},el('b',{textContent:c.name}),el('small',{textContent:(c.cost>=0?c.cost+' 能量':ok?'X 能量':'不能打出')+(c.ench?'，'+c.ench:'')}))})))
+ const rest=[];if(!end&&!select){S.potions.forEach((p,at)=>{if(p)rest.push(el('button',{textContent:'喝'+p,disabled:!S.choices.some(x=>x.kind==='potion'&&x.at===at),className:same(picked,{kind:'potion',at})?'picked':'',onclick:()=>use('potion',at)}))});const e=S.choices.find(c=>c.kind==='end_turn');if(e)rest.push(el('button',{className:'main',textContent:'结束回合',onclick:()=>play(e.i)}))}
+ $('other').replaceChildren(...rest)
+ const open=[...$('piles').querySelectorAll('details')].map(d=>d.open)
+ $('piles').replaceChildren(...(end?[]:[['抽牌堆（不按顺序）',S.draw],['弃牌堆',S.discard],['消耗的牌',S.exhaust]].map(([n,c],i)=>el('details',{open:!!open[i]},el('summary',{textContent:`${n}：${c.length} 张`}),c.join('、')))))
+ $('advice').replaceChildren(...(end?[el('p',{textContent:'这场打完了。'})]:!$('show').checked?[el('p',{textContent:'先自己打。'})]:!S.advice?[el('p',{textContent:'正在想……'})]:[el('ol',{},...S.advice.steps.map(t=>el('li',{textContent:t}))),...(S.advice.open?[el('p',{className:'soft',textContent:'然后看抽到什么牌再想。'})]:[])]))
+ turns()}
+function turns(){const box=$('turns');S.turns.forEach((t,i)=>{let d=box.querySelector(`[data-i="${i}"]`);if(!d){d=el('div',{className:'turn'});d.dataset.i=i;const n=el('textarea',{rows:2,placeholder:'这回合你觉得应该怎么打？为什么？',value:t.note});n.setAttribute('aria-label',`第 ${t.turn} 回合的想法`);n.onchange=()=>post('/note',{turn:i,text:n.value});d.append(el('div'),n);box.prepend(d)}
+ const now=i===S.turns.length-1&&!S.finished,hide=now&&!$('show').checked,lines=a=>el('ol',{},...a.map(x=>el('li',{textContent:x})))
+ d.firstChild.replaceChildren(el('h2',{textContent:`第 ${t.turn} 回合${t.hp_after===undefined?'':t.hp_after<t.hp?`，掉了 ${t.hp-t.hp_after} 血`:'，没掉血'}`}),el('p',{className:'soft',textContent:`开始时：你 ${t.hp} 血；${t.enemies.join('，')}。手牌：${t.hand.join('、')}`}),
+ el('div',{className:'two'},el('div',{},el('h3',{textContent:'你'}),lines(t.mine)),el('div',{},el('h3',{textContent:'第七版（回合开始时）'}),hide?el('p',{textContent:'回合结束后显示'}):t.agent?lines(t.agent_open?[...t.agent,'看抽到什么牌再想']:t.agent):el('p',{textContent:'正在想……'}))))})}
+setInterval(async()=>{if(busy||$('game').hidden||!S.playing||(S.finished||S.advice)&&S.turns.every(t=>t.agent))return;const n=await get('/state');if(!busy&&n.count===S.count&&n.number===S.number){S=n;draw()}},500)
+home()
+</script></body></html>

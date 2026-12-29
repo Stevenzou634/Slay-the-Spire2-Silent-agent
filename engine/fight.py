@@ -65,16 +65,16 @@ def potions_used(before, after):
     return [p for p in before["potion_names"] if not (p in left and (left.remove(p) or True))]
 
 
-def damage_to_weakest_minion(before, after):
-    """HP lost by the minion that had the least HP. Dead minions vanish, so minions are matched by max HP."""
-    if not before["minions"]:
+def damage_to_weakest(before, after, group="minions"):
+    """HP lost by the enemy of this group that had the least HP. Dead enemies vanish, so they are matched by max HP."""
+    if not before[group]:
         return 0
-    place = min(range(len(before["minions"])), key=lambda i: before["minions"][i][1])
-    max_hp, hp = before["minions"][place]
-    if len(after["minions"]) == len(before["minions"]):
-        return hp - after["minions"][place][1]
-    twins = sum(m == max_hp for m, _ in before["minions"])
-    left = [h for m, h in after["minions"] if m == max_hp]
+    place = min(range(len(before[group])), key=lambda i: before[group][i][1])
+    max_hp, hp = before[group][place]
+    if len(after[group]) == len(before[group]):
+        return hp - after[group][place][1]
+    twins = sum(m == max_hp for m, _ in before[group])
+    left = [h for m, h in after[group] if m == max_hp]
     return hp - left[0] if left and twins == 1 else hp    # with twins, assume the weaker one died
 
 
@@ -87,12 +87,13 @@ def summary(seen):
     minions = [] if won else [(e["max_hp"], e["hp"]) for e in enemies if power(e, "MINION_POWER") and e["hp"] < 100_000]
     minion_hp = sum(hp for _, hp in minions)
     enemy_hp = 0 if won else sum(e["hp"] for e in enemies if e["hp"] < 100_000)
+    others = [] if won else [(e["max_hp"], e["hp"]) for e in enemies if not power(e, "MINION_POWER") and e["hp"] < 100_000]
     cards = [c for pile in ("hand", "draw", "discard") for c in seen.get(pile, [])]
     return {
         "won": won, "lost": seen["finished"] and not won,
         "my_hp": me.get("hp", 0), "my_block": me.get("block", 0),
         "my_strength": power(me, "STRENGTH_POWER"), "my_dexterity": power(me, "DEXTERITY_POWER"),
-        "enemy_hp": enemy_hp, "minions": minions, "minion_hp": minion_hp, "boss_hp": enemy_hp - minion_hp,
+        "enemy_hp": enemy_hp, "minions": minions, "others": others, "minion_hp": minion_hp, "boss_hp": enemy_hp - minion_hp,
         "boss": next((e["id"] for e in enemies if not power(e, "MINION_POWER")), ""),
         "blast": 0 if won else sum(i[1] for e in enemies if e.get("move") == "EXPLODE_MOVE" for i in e["intents"]),
         "poison": 0 if won else sum(power(e, "POISON_POWER") for e in enemies),
